@@ -466,3 +466,23 @@ Docker application configurations are stored separately under the `docker/` dire
 - Internal HTTPS/TLS
 - Expanded infrastructure monitoring and metrics
 - Networking labs
+
+## Network Migration – November 2026
+
+Following relocation, the homelab network was migrated to a new LAN addressing scheme.
+
+### Updated Network Addressing
+
+| Device | IP Address | Assignment |
+|---|---|---|
+| Router | `192.168.1.1` | Static |
+| Managed Switch | `192.168.1.2` | Static |
+| Lenovo M70q Server | `192.168.1.3` | Static via Netplan |
+| Ubuntu Desktop | `192.168.1.100` | DHCP Reservation |
+
+### DHCP Configuration
+
+- DHCP server enabled on the router.
+- DHCP address pool: `192.168.1.99–192.168.1.199`.
+- DHCP reservations configured for the managed switch, M70q server, and Ubuntu Desktop.
+- Infrastructure devices use static IP addresses outside the DHCP pool.
