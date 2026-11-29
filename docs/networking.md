@@ -5,7 +5,7 @@
 | --- | --- |
 | Interface | `eno1` |
 | MAC address | `38:f3:ab:1c:58:cc` |
-| IPv4 address | `192.168.1.253/24` |
+| IPv4 address | `192.168.1.3/24` |
 | Network | `192.168.1.0/24` |
 | Default gateway | `192.168.1.1` |
 
@@ -39,6 +39,18 @@ network:
 
 IPv4 is configured statically, while IPv6 remains enabled with DHCPv6.
 
+## Router DHCP Configuration
+
+The router provides DHCP for LAN clients.
+
+| Setting | Value |
+|---|---|
+| DHCP address pool | `192.168.1.99–192.168.1.199` |
+| Primary DNS | `192.168.1.3` (Pi-hole) |
+| Secondary DNS | Not configured |
+
+The managed switch uses a static IP. The Ubuntu Desktop has a DHCP reservation. The M70q uses a static IP configured through Netplan.
+
 ## Routing
 
 The local subnet `192.168.1.0/24` is directly connected through `eno1`.
@@ -71,13 +83,13 @@ Tailscale clients:
       ↓
     Unbound
 
-Clients on the local network can reach Pi-hole through the M70q's LAN address at `192.168.1.253:53`. Tailscale clients can reach the same Pi-hole instance through the M70q's Tailscale address at `100.66.59.119:53`. These are two different IP addresses assigned to the same server, providing different paths to the same DNS service.
+Clients on the local network can reach Pi-hole through the M70q's LAN address at `192.168.1.3:53`. Tailscale clients can reach the same Pi-hole instance through the M70q's Tailscale address at `100.66.59.119:53`. These are two different IP addresses assigned to the same server, providing different paths to the same DNS service.
 
 When Pi-hole receives a DNS query, it applies its filtering rules. If the query is allowed and requires upstream resolution, Pi-hole forwards it to Unbound at `127.0.0.1:5335`. Unbound then performs recursive DNS resolution and returns the result to Pi-hole, which returns the answer to the client.
 
 The M70q itself normally uses Tailscale's DNS integration. During testing, stopping the `tailscaled` service caused the M70q to fall back to its interface-configured DNS resolver at `192.168.1.1`.
 
-Remote clients depend on Tailscale to reach Pi-hole through `100.66.59.119`. If Tailscale becomes unavailable, they can no longer use that path to the M70q and will depend on the DNS configuration of their underlying network. Likewise, a LAN client that is manually configured to use only `192.168.1.253` would lose DNS resolution if the M70q or Pi-hole becomes unavailable unless another DNS server is configured.
+Remote clients depend on Tailscale to reach Pi-hole through `100.66.59.119`. If Tailscale becomes unavailable, they can no longer use that path to the M70q and will depend on the DNS configuration of their underlying network. Likewise, a LAN client that is manually configured to use only `192.168.1.3` would lose DNS resolution if the M70q or Pi-hole becomes unavailable unless another DNS server is configured.
 
 
 ```text
@@ -86,18 +98,15 @@ Remote clients depend on Tailscale to reach Pi-hole through `100.66.59.119`. If 
 100.66.59.119 ──┘
 ```
 
-### Client DNS and Fallback
+### Ubuntu Desktop DNS Configuration
 
-My Windows PC uses a static IPv4 address because it hosts Docker services that need a consistent LAN address. The underlying DNS server on the Windows network adapter is manually configured to use Cloudflare DNS at `1.1.1.1`.
+The Ubuntu Desktop uses a DHCP reservation at `192.168.1.100`.
 
-When Tailscale is connected and **Override DNS** is enabled, Tailscale takes precedence over the DNS server configured on the Windows adapter. DNS queries are sent through Tailscale to the M70q at `100.66.59.119:53`, where Pi-hole handles filtering and forwards allowed queries requiring upstream resolution to Unbound at `127.0.0.1:5335`.
+During the LAN migration, its generated Netplan configuration still contained a manually configured Cloudflare DNS server (`1.1.1.1`). This caused the Desktop to use Cloudflare alongside Pi-hole.
 
-If Tailscale is disconnected, the Tailscale DNS override is removed and Windows returns to its underlying DNS configuration at `1.1.1.1`. This provides an independent DNS path when Tailscale is not being used, although Pi-hole filtering and Unbound resolution are bypassed.
+The manual DNS entry was removed so the Desktop receives its DNS server through DHCP from the router.
 
-This behavior was verified using `nslookup`:
-
-- **Tailscale connected:** Windows used `magicdns.localhost-tailscale-daemon` (`fd7a:115c:a1e0::53`) as its local DNS resolver.
-- **Tailscale disconnected:** Windows used Cloudflare DNS at `1.1.1.1`.
+Verification with `resolvectl status` confirmed that the Ethernet interface uses `192.168.1.3` as its only DNS server.
 
 ### IPv6
 
